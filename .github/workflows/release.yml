@@ -83,12 +83,22 @@ jobs:
       - name: Build .NET assemblies
         shell: pwsh
         run: |
-          dotnet --info
-          python ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=windows
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet --info *> dotnet-assemblies.log
+          python ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=windows *>> dotnet-assemblies.log
+          $exitCode = $LASTEXITCODE
+          Get-Content dotnet-assemblies.log -Tail 400
+          if ($exitCode -ne 0) { exit $exitCode }
           if (-not (Test-Path ./bin/GodotSharp/Tools/GodotTools.dll)) { exit 1 }
           if (-not (Test-Path ./bin/GodotSharp/Api/Debug/GodotSharp.dll)) { exit 1 }
           if (-not (Test-Path ./bin/GodotSharp/Api/Release/GodotSharp.dll)) { exit 1 }
+
+      - name: Upload .NET build log
+        if: failure()
+        uses: ./.github/actions/upload-artifact
+        with:
+          name: dotnet-assemblies-log
+          path: dotnet-assemblies.log
+        continue-on-error: true
 
       - name: Build debug export template
         uses: ./.github/actions/godot-build
