@@ -293,8 +293,9 @@ def generate_sdk_package_versions():
         match = re.search(r"[\d]+$", version_status)
         if match:
             pos = match.start()
-            godotsharp_version_status = version_status[:pos]
-            godot_dotnet_version_status = version_status[:pos]
+            # Strip a trailing dot for statuses like "rc.2" to avoid an invalid "rc..2" version.
+            godotsharp_version_status = version_status[:pos].rstrip(".")
+            godot_dotnet_version_status = version_status[:pos].rstrip(".")
 
             # "dev" pre-releases always use the "alpha" label in the Godot .NET packages.
             if godot_dotnet_version_status == "dev":
