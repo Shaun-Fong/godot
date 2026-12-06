@@ -13,6 +13,8 @@ env:
   SCONS_FLAGS: module_text_server_fb_enabled=yes debug_symbols=no
   SCONS_CACHE_MSVC_CONFIG: "true"
   PYTHONIOENCODING: utf8
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
   windows-release:
@@ -37,6 +39,11 @@ jobs:
 
       - name: Setup Python and SCons
         uses: ./.github/actions/godot-deps
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.100
 
       - name: Download pre-built ANGLE
         shell: sh
@@ -65,27 +72,43 @@ jobs:
         with:
           target: editor
           platform: windows
-          scons-flags: ${{ env.SCONS_FLAGS }} d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
+          scons-flags: ${{ env.SCONS_FLAGS }} module_mono_enabled=yes d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
+
+      - name: Generate C# glue
+        shell: pwsh
+        run: |
+          & "./bin/godot.windows.editor.x86_64.mono.console.exe" --headless --generate-mono-glue ./modules/mono/glue
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build .NET assemblies
+        shell: pwsh
+        run: |
+          dotnet --info
+          python ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=windows
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path ./bin/GodotSharp/Tools/GodotTools.dll)) { exit 1 }
+          if (-not (Test-Path ./bin/GodotSharp/Api/Debug/GodotSharp.dll)) { exit 1 }
+          if (-not (Test-Path ./bin/GodotSharp/Api/Release/GodotSharp.dll)) { exit 1 }
 
       - name: Build debug export template
         uses: ./.github/actions/godot-build
         with:
           target: template_debug
           platform: windows
-          scons-flags: ${{ env.SCONS_FLAGS }} d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
+          scons-flags: ${{ env.SCONS_FLAGS }} module_mono_enabled=yes d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
 
       - name: Build release export template
         uses: ./.github/actions/godot-build
         with:
           target: template_release
           platform: windows
-          scons-flags: ${{ env.SCONS_FLAGS }} d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
+          scons-flags: ${{ env.SCONS_FLAGS }} module_mono_enabled=yes d3d12=no angle=${{ steps.angle-sdk.outputs.ANGLE_ENABLED }} accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
 
       - name: Smoke test
         shell: pwsh
         run: |
           foreach ($target in "editor", "template_debug", "template_release") {
-            & "./bin/godot.windows.$target.x86_64.console.exe" --version
+            & "./bin/godot.windows.$target.x86_64.mono.console.exe" --version
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
 
@@ -106,16 +129,17 @@ jobs:
           New-Item -ItemType Directory -Force dist, editor-pkg, package/templates | Out-Null
 
           $tag = $env:TAG
-          Copy-Item bin/godot.windows.editor.x86_64.exe "editor-pkg/Godot_${tag}_win64.exe"
-          Copy-Item bin/godot.windows.editor.x86_64.console.exe "editor-pkg/Godot_${tag}_win64_console.exe"
-          Copy-Item bin/godot.windows.template_debug.x86_64.exe package/templates/windows_debug_x86_64.exe
-          Copy-Item bin/godot.windows.template_debug.x86_64.console.exe package/templates/windows_debug_x86_64.console.exe
-          Copy-Item bin/godot.windows.template_release.x86_64.exe package/templates/windows_release_x86_64.exe
-          Copy-Item bin/godot.windows.template_release.x86_64.console.exe package/templates/windows_release_x86_64.console.exe
+          Copy-Item bin/godot.windows.editor.x86_64.mono.exe "editor-pkg/Godot_${tag}_win64_mono.exe"
+          Copy-Item bin/godot.windows.editor.x86_64.mono.console.exe "editor-pkg/Godot_${tag}_win64_mono_console.exe"
+          Copy-Item bin/GodotSharp -Destination editor-pkg/GodotSharp -Recurse
+          Copy-Item bin/godot.windows.template_debug.x86_64.mono.exe package/templates/windows_debug_x86_64.exe
+          Copy-Item bin/godot.windows.template_debug.x86_64.mono.console.exe package/templates/windows_debug_x86_64.console.exe
+          Copy-Item bin/godot.windows.template_release.x86_64.mono.exe package/templates/windows_release_x86_64.exe
+          Copy-Item bin/godot.windows.template_release.x86_64.mono.console.exe package/templates/windows_release_x86_64.console.exe
           Set-Content package/templates/version.txt -Value $version -NoNewline -Encoding ascii
 
           Push-Location editor-pkg
-          7z a -tzip "../dist/Godot_${tag}_win64.zip" *
+          7z a -tzip "../dist/Godot_${tag}_win64_mono.zip" *
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Pop-Location
 
@@ -127,8 +151,8 @@ jobs:
       - name: Upload editor artifact
         uses: ./.github/actions/upload-artifact
         with:
-          name: Godot_${{ github.event.inputs.tag || github.ref_name }}_win64
-          path: dist/*_win64.zip
+          name: Godot_${{ github.event.inputs.tag || github.ref_name }}_win64_mono
+          path: dist/*_win64_mono.zip
 
       - name: Upload export templates artifact
         uses: ./.github/actions/upload-artifact
