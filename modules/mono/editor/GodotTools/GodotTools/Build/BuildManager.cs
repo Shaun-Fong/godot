@@ -97,6 +97,8 @@ namespace GodotTools.Build
 
                 try
                 {
+                    LocalNuGetSource.UpdateForProject();
+
                     int exitCode = BuildSystem.Build(buildInfo, StdOutputReceived, StdErrorReceived);
 
                     if (exitCode != 0)
@@ -143,6 +145,8 @@ namespace GodotTools.Build
 
                 try
                 {
+                    LocalNuGetSource.UpdateForProject();
+
                     int exitCode = await BuildSystem.BuildAsync(buildInfo, StdOutputReceived, StdErrorReceived);
 
                     if (exitCode != 0)
@@ -192,6 +196,8 @@ namespace GodotTools.Build
 
                 try
                 {
+                    LocalNuGetSource.UpdateForProject();
+
                     int exitCode = BuildSystem.Publish(buildInfo, StdOutputReceived, StdErrorReceived);
 
                     if (exitCode != 0)

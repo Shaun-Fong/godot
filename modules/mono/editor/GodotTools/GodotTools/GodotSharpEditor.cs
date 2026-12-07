@@ -34,6 +34,7 @@ namespace GodotTools
             public const string NoConsoleLogging = "dotnet/build/no_console_logging";
             public const string CreateBinaryLog = "dotnet/build/create_binary_log";
             public const string ProblemsLayout = "dotnet/build/problems_layout";
+            public const string LocalNuGetSourceDir = "dotnet/build/local_nuget_source_dir";
         }
 
 #nullable disable
@@ -113,6 +114,7 @@ namespace GodotTools
             }
 
             _ShowDotnetFeatures();
+            LocalNuGetSource.UpdateForProject();
             return true;
         }
 
@@ -538,6 +540,7 @@ namespace GodotTools
             if (File.Exists(GodotSharpDirs.ProjectCsProjPath))
             {
                 ApplyNecessaryChangesToSolution();
+                LocalNuGetSource.UpdateForProject();
             }
             else
             {
@@ -556,6 +559,7 @@ namespace GodotTools
             EditorDef(Settings.NoConsoleLogging, false);
             EditorDef(Settings.CreateBinaryLog, false);
             EditorDef(Settings.ProblemsLayout, Variant.From(BuildProblemsView.ProblemsLayout.Tree));
+            EditorDef(Settings.LocalNuGetSourceDir, "");
 
             string settingsHintStr = "Disabled";
 
@@ -623,6 +627,13 @@ namespace GodotTools
                 ["name"] = Settings.ProblemsLayout,
                 ["hint"] = (int)PropertyHint.Enum,
                 ["hint_string"] = "View as List,View as Tree",
+            });
+
+            _editorSettings.AddPropertyInfo(new Godot.Collections.Dictionary
+            {
+                ["type"] = (int)Variant.Type.String,
+                ["name"] = Settings.LocalNuGetSourceDir,
+                ["hint"] = (int)PropertyHint.Dir,
             });
 
             OnSettingsChanged();
